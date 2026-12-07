@@ -13,14 +13,15 @@ exports.getAvailableOffers = async (req, res) => {
       end_date,
     } = req.query;
 
-    // Build query for active and valid offers
+    // Build query for active and valid offers. End dates are saved as
+    // date-only (midnight UTC), so an offer stays visible for its whole end date.
+    const now = new Date();
+    const startOfToday = new Date(now);
+    startOfToday.setUTCHours(0, 0, 0, 0);
     const query = {
       status: "UNUSED",
-      // TODO  end validity period
-      // validityPeriod: {
-      //     startDate: { $lte: new Date() },
-      //     endDate: { $gte: new Date() }
-      // }
+      "validityPeriod.startDate": { $lte: now },
+      "validityPeriod.endDate": { $gte: startOfToday },
     };
 
     // Add filters if provided
@@ -30,14 +31,11 @@ exports.getAvailableOffers = async (req, res) => {
     if (category_id) {
       query.couponCategoryId = category_id;
     }
-    if (start_date || end_date) {
-      query.validityPeriod = {};
-      if (start_date) {
-        query.validityPeriod.startDate = { $gte: new Date(start_date) };
-      }
-      if (end_date) {
-        query.validityPeriod.endDate = { $lte: new Date(end_date) };
-      }
+    if (start_date) {
+      query["validityPeriod.startDate"].$gte = new Date(start_date);
+    }
+    if (end_date) {
+      query["validityPeriod.endDate"].$lte = new Date(end_date);
     }
 
     // Calculate pagination

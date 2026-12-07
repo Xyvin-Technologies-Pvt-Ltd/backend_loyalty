@@ -1459,7 +1459,15 @@ const getMerchantOffers = async (req, res) => {
       search = "",
     } = req.query;
 
-    const filter = {};
+    // Only show offers within their validity period. End dates are saved as
+    // date-only (midnight UTC), so an offer stays visible for its whole end date.
+    const now = new Date();
+    const startOfToday = new Date(now);
+    startOfToday.setUTCHours(0, 0, 0, 0);
+    const filter = {
+      "validityPeriod.startDate": { $lte: now },
+      "validityPeriod.endDate": { $gte: startOfToday },
+    };
     if (type) filter.type = type;
     if (categoryId) filter.couponCategoryId = categoryId;
     if (search && search.trim()) {
@@ -1653,6 +1661,16 @@ const getCouponDetails = async (req, res) => {
     const { customer_id } = req.query;
     const customer = await Customer.findOne({ customer_id });
     const coupon = await CouponCode.findById(couponId).populate("merchantId couponCategoryId").lean();
+    if (!coupon) {
+      return response_handler(res, 404, "Coupon not found");
+    }
+
+    const startOfToday = new Date();
+    startOfToday.setUTCHours(0, 0, 0, 0);
+    if (new Date(coupon.validityPeriod.endDate) < startOfToday) {
+      return response_handler(res, 400, "Coupon has expired");
+    }
+
     coupon.posterImage = rewriteKhedmahImageUrl(coupon.posterImage);
     if (coupon?.merchantId?.image) {
       coupon.merchantId.image = rewriteKhedmahImageUrl(coupon.merchantId.image);
