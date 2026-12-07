@@ -362,6 +362,9 @@ const addPointsBulk = async (req, res) => {
 
   const validationErrors = [];
   const enrichedRows = [];
+  // Same customer + same point criteria (and so the same points) listed
+  // twice in one file is almost always a copy-paste mistake: reject it.
+  const firstRowByCustomerCriteria = new Map();
 
   for (let index = 0; index < rows.length; index += 1) {
     const rawRow = rows[index];
@@ -422,6 +425,16 @@ const addPointsBulk = async (req, res) => {
       );
       continue;
     }
+
+    const duplicateKey = `${customer._id}:${criteria._id}`;
+    const firstRow = firstRowByCustomerCriteria.get(duplicateKey);
+    if (firstRow) {
+      validationErrors.push(
+        `Row ${rowNumber}: Duplicate of row ${firstRow} (customer ${customerIdentifier}, point criteria ${criteriaIdentifier})`
+      );
+      continue;
+    }
+    firstRowByCustomerCriteria.set(duplicateKey, rowNumber);
 
     enrichedRows.push({
       rowNumber,
